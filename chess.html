@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Play a game of chess against the computer." />
+    <meta name="author" content="Corban Larsen" />
+    <meta name="theme-color" content="#eef1eb" />
+    <title>Chess Break | Corban Larsen</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+        :root {
+            --page: #eef1eb;
+            --surface: #fbfcf8;
+            --ink: #1c2d27;
+            --muted: #6b7972;
+            --green: #2e614c;
+            --green-dark: #193d30;
+            --green-pale: #d7e4d8;
+            --orange: #d78050;
+            --light-square: #e8eadf;
+            --dark-square: #73917c;
+            --line: #d8ded6;
+            --mono: "DM Mono", monospace;
+        }
+
+        * { box-sizing: border-box; }
+        html { min-width: 320px; background: var(--page); }
+        body { margin: 0; color: var(--ink); background: var(--page); font-family: "DM Sans", sans-serif; font-size: 15px; line-height: 1.5; }
+        button, select { font: inherit; }
+        button:focus-visible, select:focus-visible, a:focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
+        a { color: inherit; }
+
+        .topbar { display: flex; min-height: 72px; align-items: center; justify-content: space-between; gap: 24px; padding: 0 max(28px, calc((100% - 1220px) / 2)); border-bottom: 1px solid var(--line); background: var(--surface); }
+        .brand { color: var(--green-dark); font-family: "Manrope", sans-serif; font-size: 13px; font-weight: 800; letter-spacing: 1px; text-decoration: none; white-space: nowrap; }
+        .brand span { color: var(--orange); }
+        .top-links { display: flex; align-items: center; gap: 26px; }
+        .top-links a { color: var(--muted); font-size: 12px; font-weight: 600; text-decoration: none; }
+        .top-links a:hover { color: var(--green); }
+
+        .page-shell { width: min(1220px, calc(100% - 56px)); margin: 0 auto; padding: 38px 0 64px; }
+        .page-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 24px; }
+        .eyebrow { margin: 0 0 8px; color: var(--green); font-family: var(--mono); font-size: 10px; letter-spacing: 1px; text-transform: uppercase; }
+        h1, h2, h3, p { margin-top: 0; }
+        h1, h2, h3 { font-family: "Manrope", sans-serif; }
+        h1 { margin-bottom: 6px; font-size: 32px; font-weight: 700; }
+        .page-heading p:last-child { margin-bottom: 0; color: var(--muted); font-size: 13px; }
+        .connection-state { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 4px; color: var(--muted); font-family: var(--mono); font-size: 10px; text-transform: uppercase; }
+        .connection-dot { width: 7px; height: 7px; border-radius: 50%; background: #aaa; }
+        .connection-state.ready .connection-dot { background: #438360; }
+        .connection-state.thinking .connection-dot { background: var(--orange); animation: pulse 1s ease-in-out infinite alternate; }
+
+        .game-layout { display: grid; grid-template-columns: minmax(0, 660px) minmax(270px, 340px); justify-content: center; gap: 28px; align-items: start; }
+        .play-area { min-width: 0; padding: 16px; background: var(--surface); border: 1px solid var(--line); }
+        .player-bar { display: flex; min-height: 40px; align-items: center; gap: 10px; padding: 0 2px 12px; color: var(--ink); font-size: 12px; font-weight: 700; }
+        .player-bar.bottom { padding: 12px 2px 0; }
+        .player-avatar { display: grid; width: 26px; height: 26px; place-items: center; border: 1px solid var(--line); border-radius: 50%; background: #f0f2eb; font-size: 18px; }
+        .player-meta { margin-left: auto; color: var(--muted); font-family: var(--mono); font-size: 10px; font-weight: 400; }
+        .engine-badge { margin-left: 2px; padding: 3px 6px; color: var(--green); background: var(--green-pale); font-family: var(--mono); font-size: 9px; font-weight: 500; }
+        .board { display: grid; width: 100%; aspect-ratio: 1; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); overflow: hidden; border: 4px solid var(--green-dark); background: var(--light-square); touch-action: manipulation; }
+        .square { position: relative; display: grid; min-width: 0; min-height: 0; place-items: center; padding: 0; border: 0; border-radius: 0; cursor: pointer; }
+        .square.light { background: var(--light-square); }
+        .square.dark { background: var(--dark-square); }
+        .square:hover { filter: brightness(1.05); }
+        .square.selected { box-shadow: inset 0 0 0 4px var(--orange); z-index: 1; }
+        .square.last-move { background-image: linear-gradient(rgba(226, 189, 98, .36), rgba(226, 189, 98, .36)); }
+        .square.in-check { background-image: radial-gradient(circle, rgba(214, 91, 67, .78), rgba(214, 91, 67, .34) 68%, transparent 70%); }
+        .piece { position: relative; z-index: 1; color: #17241f; font-family: "DejaVu Sans", "Segoe UI Symbol", serif; font-size: 44px; line-height: 1; text-shadow: 0 1px 1px rgba(0, 0, 0, .13); user-select: none; }
+        .piece.white { color: #fffefa; text-shadow: 0 1px 2px rgba(18, 38, 29, .75), 0 0 1px #17241f; }
+        .legal-dot { position: absolute; width: 23%; aspect-ratio: 1; border-radius: 50%; background: rgba(25, 61, 48, .33); }
+        .legal-capture::after { position: absolute; inset: 5%; border: 4px solid rgba(25, 61, 48, .38); border-radius: 50%; content: ""; }
+        .coordinate { position: absolute; z-index: 2; font-family: var(--mono); font-size: 9px; font-weight: 500; line-height: 1; pointer-events: none; }
+        .coordinate.rank { top: 4px; left: 4px; }
+        .coordinate.file { right: 4px; bottom: 4px; }
+        .square.light .coordinate { color: var(--dark-square); }
+        .square.dark .coordinate { color: var(--light-square); }
+        .board:focus { outline: none; }
+
+        .sidebar { display: grid; gap: 14px; }
+        .panel { padding: 18px; border: 1px solid var(--line); background: var(--surface); }
+        .panel-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+        h2 { margin-bottom: 0; font-size: 14px; font-weight: 700; }
+        .panel-caption { color: var(--muted); font-family: var(--mono); font-size: 9px; }
+        .status-message { display: flex; min-height: 48px; align-items: center; gap: 10px; margin-bottom: 16px; padding: 10px 12px; background: #f0f3ed; color: var(--green-dark); font-size: 12px; }
+        .status-mark { display: grid; width: 21px; height: 21px; flex: 0 0 21px; place-items: center; border: 1px solid #c7d7c8; border-radius: 50%; color: var(--green); font-size: 11px; }
+        .status-message.thinking .status-mark { border-color: #efc3a9; color: var(--orange); }
+        .status-message.error { background: #f8ece6; color: #7d412b; }
+        .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .control-button { min-height: 38px; padding: 8px 10px; border: 1px solid #cbd4cb; background: var(--surface); color: var(--ink); cursor: pointer; font-size: 11px; font-weight: 600; }
+        .control-button:hover:not(:disabled) { border-color: var(--green); background: #f2f5ef; }
+        .control-button.primary { grid-column: 1 / -1; border-color: var(--green-dark); background: var(--green-dark); color: var(--surface); }
+        .control-button.primary:hover:not(:disabled) { background: var(--green); }
+        .control-button:disabled { opacity: .46; cursor: not-allowed; }
+        .control-button[hidden] { display: none; }
+        .settings-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+        .setting { display: grid; gap: 5px; }
+        .setting label { color: var(--muted); font-family: var(--mono); font-size: 9px; text-transform: uppercase; }
+        .setting select { width: 100%; height: 34px; padding: 0 8px; border: 1px solid var(--line); border-radius: 0; background: var(--surface); color: var(--ink); font-size: 11px; }
+
+        .move-list { display: grid; max-height: 220px; grid-auto-rows: minmax(28px, auto); overflow-y: auto; padding: 0; margin: 0; list-style: none; font-family: var(--mono); font-size: 11px; }
+        .move-list li { display: grid; grid-template-columns: 35px 1fr 1fr; align-items: center; padding: 4px 7px; }
+        .move-list li:nth-child(odd) { background: #f0f3ed; }
+        .move-number { color: var(--muted); }
+        .move-empty { padding: 10px 0; color: var(--muted); font-family: "DM Sans", sans-serif; font-size: 11px; }
+        .captured-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .captured-group { min-height: 40px; }
+        .captured-label { display: block; margin-bottom: 4px; color: var(--muted); font-family: var(--mono); font-size: 9px; }
+        .captured-pieces { min-height: 22px; color: var(--ink); font-family: "DejaVu Sans", "Segoe UI Symbol", serif; font-size: 17px; line-height: 1.1; word-break: break-word; }
+        .computer-note { margin: 13px 0 0; padding-top: 11px; border-top: 1px solid var(--line); color: var(--muted); font-size: 10px; line-height: 1.5; }
+        .retry-note { margin-top: 8px; color: var(--muted); font-size: 10px; }
+        .retry-note[hidden] { display: none; }
+        .bottom-note { display: flex; justify-content: space-between; gap: 16px; padding-top: 12px; color: var(--muted); font-family: var(--mono); font-size: 9px; }
+
+        .site-footer { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 16px; padding: 12px max(28px, calc((100% - 1220px) / 2)); border-top: 1px solid var(--line); background: var(--surface); }
+        .site-footer p { margin: 0; color: var(--muted); font-size: 10px; }
+        .site-footer a { color: var(--green); font-size: 10px; font-weight: 600; text-decoration: none; }
+        @keyframes pulse { from { opacity: .55; } to { opacity: 1; } }
+
+        @media (max-width: 920px) {
+            .page-shell { width: min(700px, calc(100% - 36px)); }
+            .game-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+            .sidebar { grid-template-columns: 1fr 1fr; align-items: start; }
+            .panel.moves-panel { grid-row: span 2; }
+        }
+        @media (max-width: 560px) {
+            .topbar { min-height: 62px; padding: 0 16px; }
+            .top-links { gap: 12px; }
+            .top-links a { font-size: 10px; }
+            .page-shell { width: calc(100% - 24px); padding-top: 25px; }
+            .page-heading { align-items: flex-start; flex-direction: column; gap: 8px; margin-bottom: 16px; }
+            h1 { font-size: 28px; }
+            .play-area { padding: 8px; }
+            .piece { font-size: 34px; }
+            .coordinate { font-size: 8px; }
+            .square.selected { box-shadow: inset 0 0 0 3px var(--orange); }
+            .legal-capture::after { border-width: 3px; }
+            .sidebar { grid-template-columns: 1fr; }
+            .panel.moves-panel { grid-row: auto; }
+            .move-list { max-height: 185px; }
+            .site-footer { align-items: flex-start; flex-direction: column; padding: 14px 16px; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after { animation-duration: .01ms !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+        }
+    </style>
+</head>
+<body>
+    <header class="topbar">
+        <a class="brand" href="index.html">CORBAN LARSEN<span>/</span> CHESS</a>
+        <nav class="top-links" aria-label="Portfolio navigation">
+            <a href="index.html">Resume</a>
+            <a href="about.html">About</a>
+            <a href="skiing.html">Skiing</a>
+        </nav>
+    </header>
+
+    <main class="page-shell">
+        <div class="page-heading">
+            <div>
+                <p class="eyebrow">A small break between runs</p>
+                <h1>Chess, anyone?</h1>
+                <p>Play White against the computer. Choose a piece, then choose its destination.</p>
+            </div>
+            <div class="connection-state" id="connection-state" aria-live="polite"><span class="connection-dot"></span><span id="connection-label">Starting board</span></div>
+        </div>
+
+        <section class="game-layout" aria-label="Chess game">
+            <div class="play-area">
+                <div class="player-bar"><span class="player-avatar" aria-hidden="true">&#9818;</span><span>Computer</span><span class="engine-badge">STOCKFISH</span><span class="player-meta" id="computer-captured-count">Captured: 0</span></div>
+                <div class="board" id="board" role="grid" aria-label="Chessboard" aria-describedby="game-status"><p class="move-empty">Loading chess rules&hellip;</p></div>
+                <div class="player-bar bottom"><span class="player-avatar" aria-hidden="true">&#9812;</span><span>You <span class="engine-badge">WHITE</span></span><span class="player-meta" id="player-captured-count">Captured: 0</span></div>
+            </div>
+
+            <aside class="sidebar" aria-label="Game controls and move history">
+                <section class="panel">
+                    <div class="panel-heading"><h2>Game controls</h2><span class="panel-caption" id="turn-indicator">YOUR MOVE</span></div>
+                    <div class="status-message" id="game-status" role="status" aria-live="polite"><span class="status-mark" id="status-mark" aria-hidden="true">&#9679;</span><span id="status-text">Loading chess rules&hellip;</span></div>
+                    <div class="controls">
+                        <button class="control-button primary" id="new-game" type="button">New game</button>
+                        <button class="control-button" id="undo-move" type="button" disabled>Undo turn</button>
+                        <button class="control-button" id="flip-board" type="button">Flip board</button>
+                        <button class="control-button" id="retry-engine" type="button" hidden>Retry computer move</button>
+                    </div>
+                    <div class="settings-row">
+                        <div class="setting"><label for="difficulty">Computer</label><select id="difficulty"><option value="8">Quick</option><option value="10" selected>Balanced</option><option value="12">Deep</option></select></div>
+                        <div class="setting"><label for="promotion">Promotion</label><select id="promotion"><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></div>
+                    </div>
+                </section>
+
+                <section class="panel moves-panel">
+                    <div class="panel-heading"><h2>Move history</h2><span class="panel-caption" id="move-count">0 PLIES</span></div>
+                    <ol class="move-list" id="move-list" aria-label="Moves played"><li class="move-empty">Your game will appear here.</li></ol>
+                </section>
+
+                <section class="panel">
+                    <div class="panel-heading"><h2>Captured pieces</h2><span class="panel-caption">TAKEN OFF THE BOARD</span></div>
+                    <div class="captured-row">
+                        <div class="captured-group"><span class="captured-label">YOU</span><div class="captured-pieces" id="player-captured" aria-label="Pieces captured by you">&mdash;</div></div>
+                        <div class="captured-group"><span class="captured-label">COMPUTER</span><div class="captured-pieces" id="computer-captured" aria-label="Pieces captured by the computer">&mdash;</div></div>
+                    </div>
+                    <p class="computer-note">Computer moves are powered by Stockfish. A network connection is needed to get its reply.</p>
+                    <p class="retry-note" id="retry-note" hidden>The computer couldn't connect. Your move is saved; retry when ready.</p>
+                </section>
+            </aside>
+        </section>
+        <div class="bottom-note"><span>STANDARD CHESS</span><span>ONE GAME AT A TIME</span></div>
+    </main>
+
+    <footer class="site-footer"><p>A quiet corner of Corban's portfolio.</p><a href="skiing.html">Back to the skiing page</a></footer>
+
+    <script type="module">
+        const statusText = document.getElementById('status-text');
+        const boardElement = document.getElementById('board');
+        const engineApi = 'https://stockfish.online/api/s/v2.php';
+        const pieceSymbols = {
+            w: { k: '&#9812;', q: '&#9813;', r: '&#9814;', b: '&#9815;', n: '&#9816;', p: '&#9817;' },
+            b: { k: '&#9818;', q: '&#9819;', r: '&#9820;', b: '&#9821;', n: '&#9822;', p: '&#9823;' }
+        };
+        const pieceNames = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+        const pieceValues = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+        const files = 'abcdefgh';
+        let Chess;
+        let game;
+        let selectedSquare = null;
+        let orientation = 'w';
+        let engineThinking = false;
+        let engineUnavailable = false;
+        let engineController = null;
+        let gameToken = 0;
+
+        function setConnectionState(state, label) {
+            const element = document.getElementById('connection-state');
+            element.className = `connection-state ${state}`;
+            document.getElementById('connection-label').textContent = label;
+        }
+
+        function setStatus(message, state = '') {
+            statusText.textContent = message;
+            const element = document.getElementById('game-status');
+            element.className = `status-message ${state}`.trim();
+            document.getElementById('status-mark').textContent = state === 'thinking' ? '\u2026' : state === 'error' ? '!' : '\u2022';
+        }
+
+        function currentStatus() {
+            if (engineThinking) return ['Computer is thinking&hellip;', 'thinking'];
+            if (engineUnavailable) return ['Computer unavailable. Retry its move when ready.', 'error'];
+            if (game.isCheckmate()) return [game.turn() === 'w' ? 'Checkmate. Computer wins.' : 'Checkmate. You win!', ''];
+            if (game.isStalemate()) return ['Draw by stalemate.', ''];
+            if (game.isDraw()) return ['Game drawn.', ''];
+            if (game.inCheck()) return ['Check.', ''];
+            return game.turn() === 'w' ? ['Your turn. You are White.', ''] : ['Computer to move.', ''];
+        }
+
+        function renderBoard() {
+            if (!game) return;
+            const moves = selectedSquare ? game.moves({ square: selectedSquare, verbose: true }) : [];
+            const legalTargets = new Map(moves.map(move => [move.to, move]));
+            const history = game.history({ verbose: true });
+            const lastMove = history[history.length - 1];
+            const checkedKing = game.inCheck() ? game.board().flat().find(piece => piece && piece.type === 'k' && piece.color === game.turn())?.square : null;
+            const ranks = orientation === 'w' ? [8, 7, 6, 5, 4, 3, 2, 1] : [1, 2, 3, 4, 5, 6, 7, 8];
+            const boardFiles = orientation === 'w' ? [...files] : [...files].reverse();
+            const fragment = document.createDocumentFragment();
+
+            ranks.forEach((rank, rowIndex) => {
+                boardFiles.forEach((file, columnIndex) => {
+                    const squareName = `${file}${rank}`;
+                    const piece = game.get(squareName);
+                    const targetMove = legalTargets.get(squareName);
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = `square ${(rowIndex + columnIndex) % 2 === 0 ? 'light' : 'dark'}`;
+                    button.dataset.square = squareName;
+                    button.setAttribute('role', 'gridcell');
+                    button.setAttribute('aria-label', `${piece ? `${piece.color === 'w' ? 'White' : 'Black'} ${pieceNames[piece.type]}, ` : ''}${squareName}`);
+                    button.setAttribute('aria-pressed', squareName === selectedSquare ? 'true' : 'false');
+                    if (squareName === selectedSquare) button.classList.add('selected');
+                    if (lastMove && (squareName === lastMove.from || squareName === lastMove.to)) button.classList.add('last-move');
+                    if (squareName === checkedKing) button.classList.add('in-check');
+                    if (targetMove && targetMove.captured) button.classList.add('legal-capture');
+
+                    if (piece) {
+                        const pieceElement = document.createElement('span');
+                        pieceElement.className = `piece ${piece.color === 'w' ? 'white' : 'black'}`;
+                        pieceElement.innerHTML = pieceSymbols[piece.color][piece.type];
+                        pieceElement.setAttribute('aria-hidden', 'true');
+                        button.append(pieceElement);
+                    } else if (targetMove) {
+                        const dot = document.createElement('span');
+                        dot.className = 'legal-dot';
+                        dot.setAttribute('aria-hidden', 'true');
+                        button.append(dot);
+                    }
+
+                    if (columnIndex === 0) {
+                        const rankLabel = document.createElement('span');
+                        rankLabel.className = 'coordinate rank';
+                        rankLabel.textContent = String(rank);
+                        rankLabel.setAttribute('aria-hidden', 'true');
+                        button.append(rankLabel);
+                    }
+                    if (rowIndex === 7) {
+                        const fileLabel = document.createElement('span');
+                        fileLabel.className = 'coordinate file';
+                        fileLabel.textContent = file;
+                        fileLabel.setAttribute('aria-hidden', 'true');
+                        button.append(fileLabel);
+                    }
+                    button.addEventListener('click', () => handleSquareClick(squareName));
+                    fragment.append(button);
+                });
+            });
+
+            boardElement.replaceChildren(fragment);
+        }
+
+        function renderMoves() {
+            const history = game.history({ verbose: true });
+            const list = document.getElementById('move-list');
+            const fragment = document.createDocumentFragment();
+            document.getElementById('move-count').textContent = `${history.length} ${history.length === 1 ? 'PLY' : 'PLIES'}`;
+
+            if (history.length === 0) {
+                const empty = document.createElement('li');
+                empty.className = 'move-empty';
+                empty.textContent = 'Your game will appear here.';
+                fragment.append(empty);
+            } else {
+                for (let index = 0; index < history.length; index += 2) {
+                    const row = document.createElement('li');
+                    const number = document.createElement('span');
+                    const whiteMove = document.createElement('span');
+                    const blackMove = document.createElement('span');
+                    number.className = 'move-number';
+                    number.textContent = `${Math.floor(index / 2) + 1}.`;
+                    whiteMove.textContent = history[index].san;
+                    blackMove.textContent = history[index + 1]?.san || '';
+                    row.append(number, whiteMove, blackMove);
+                    fragment.append(row);
+                }
+            }
+            list.replaceChildren(fragment);
+            list.scrollTop = list.scrollHeight;
+        }
+
+        function renderCaptured() {
+            const history = game.history({ verbose: true });
+            const playerTakes = [];
+            const computerTakes = [];
+            history.forEach(move => {
+                if (!move.captured) return;
+                (move.color === 'w' ? playerTakes : computerTakes).push(move.captured);
+            });
+            const renderGroup = (elementId, types, color) => {
+                document.getElementById(elementId).innerHTML = types.length
+                    ? types.map(type => pieceSymbols[color][type]).join(' ')
+                    : '&mdash;';
+            };
+            renderGroup('player-captured', playerTakes, 'b');
+            renderGroup('computer-captured', computerTakes, 'w');
+            document.getElementById('player-captured-count').textContent = `Captured: ${playerTakes.reduce((total, type) => total + pieceValues[type], 0)}`;
+            document.getElementById('computer-captured-count').textContent = `Captured: ${computerTakes.reduce((total, type) => total + pieceValues[type], 0)}`;
+        }
+
+        function render() {
+            renderBoard();
+            renderMoves();
+            renderCaptured();
+            const [message, state] = currentStatus();
+            setStatus(message, state);
+            setConnectionState(engineThinking ? 'thinking' : engineUnavailable ? '' : 'ready', engineThinking ? 'Engine thinking' : engineUnavailable ? 'Engine offline' : 'Ready to play');
+            document.getElementById('turn-indicator').textContent = engineThinking ? 'COMPUTER THINKING' : game.isGameOver() ? 'GAME OVER' : game.turn() === 'w' ? 'YOUR MOVE' : 'COMPUTER MOVE';
+            document.getElementById('undo-move').disabled = engineThinking || game.history().length === 0;
+            document.getElementById('flip-board').disabled = engineThinking;
+            document.getElementById('retry-engine').hidden = !engineUnavailable;
+            document.getElementById('retry-note').hidden = !engineUnavailable;
+        }
+
+        function handleSquareClick(squareName) {
+            if (engineThinking || engineUnavailable || game.isGameOver() || game.turn() !== 'w') return;
+            const clickedPiece = game.get(squareName);
+            const candidateMove = selectedSquare
+                ? game.moves({ square: selectedSquare, verbose: true }).find(move => move.to === squareName)
+                : null;
+
+            if (candidateMove) {
+                try {
+                    game.move({ from: selectedSquare, to: squareName, promotion: document.getElementById('promotion').value });
+                    selectedSquare = null;
+                    render();
+                    if (!game.isGameOver()) requestComputerMove();
+                    return;
+                } catch (error) {
+                    selectedSquare = null;
+                }
+            }
+
+            selectedSquare = clickedPiece?.color === 'w' ? squareName : null;
+            renderBoard();
+        }
+
+        async function requestComputerMove() {
+            if (game.isGameOver() || game.turn() !== 'b' || engineThinking) return;
+            const requestToken = ++gameToken;
+            const controller = new AbortController();
+            engineController = controller;
+            const timeout = setTimeout(() => controller.abort(), 20000);
+            engineThinking = true;
+            engineUnavailable = false;
+            render();
+
+            try {
+                const params = new URLSearchParams({ fen: game.fen(), depth: document.getElementById('difficulty').value });
+                const response = await fetch(`${engineApi}?${params}`, { signal: controller.signal });
+                if (!response.ok) throw new Error('The engine request failed.');
+                const result = await response.json();
+                const bestMove = result.bestmove?.match(/\bbestmove\s+([a-h][1-8][a-h][1-8][qrbn]?)/i)?.[1];
+                if (!result.success || !bestMove) throw new Error('The engine did not return a move.');
+                if (requestToken !== gameToken) return;
+                const move = game.move({ from: bestMove.slice(0, 2), to: bestMove.slice(2, 4), promotion: bestMove[4] || 'q' });
+                if (!move) throw new Error('The engine returned an illegal move.');
+                engineUnavailable = false;
+            } catch (error) {
+                if (requestToken !== gameToken) return;
+                engineUnavailable = true;
+            } finally {
+                clearTimeout(timeout);
+                if (requestToken === gameToken) {
+                    engineThinking = false;
+                    engineController = null;
+                    render();
+                }
+            }
+        }
+
+        function startNewGame() {
+            gameToken++;
+            engineController?.abort();
+            engineController = null;
+            game.reset();
+            selectedSquare = null;
+            engineThinking = false;
+            engineUnavailable = false;
+            render();
+        }
+
+        function undoTurn() {
+            if (engineThinking) return;
+            gameToken++;
+            engineController?.abort();
+            engineUnavailable = false;
+            selectedSquare = null;
+            game.undo();
+            if (game.turn() === 'b') game.undo();
+            render();
+        }
+
+        try {
+            ({ Chess } = await import('https://cdn.jsdelivr.net/npm/chess.js@1.4.0/dist/esm/chess.js'));
+            game = new Chess();
+            document.getElementById('new-game').addEventListener('click', startNewGame);
+            document.getElementById('undo-move').addEventListener('click', undoTurn);
+            document.getElementById('flip-board').addEventListener('click', () => {
+                orientation = orientation === 'w' ? 'b' : 'w';
+                renderBoard();
+            });
+            document.getElementById('retry-engine').addEventListener('click', requestComputerMove);
+            render();
+        } catch (error) {
+            boardElement.replaceChildren();
+            boardElement.style.display = 'grid';
+            boardElement.style.placeItems = 'center';
+            boardElement.textContent = 'Chess rules could not load. Check your internet connection and reload.';
+            setStatus('Could not load the chess rules library.', 'error');
+            setConnectionState('', 'Offline');
+        }
+    </script>
+</body>
+</html>
